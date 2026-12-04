@@ -49,12 +49,12 @@ std::size_t Scheduler::selectNext(const std::vector<PCB>& pcbs) {
         return chosen;
     }
 
-    // SchedulingPolicy::PRIORITY (maior valor = maior prioridade; empate preserva ordem FIFO na fila)
+    // SchedulingPolicy::PRIORITY (maior valor = maior prioridade efetiva; empate preserva ordem FIFO na fila)
     std::size_t bestPos = 0;
     for (std::size_t pos = 1; pos < readyQueue.size(); ++pos) {
         const PCB& cand = pcbs[readyQueue[pos]];
         const PCB& best = pcbs[readyQueue[bestPos]];
-        if (cand.priority > best.priority) {
+        if (cand.effectivePriority > best.effectivePriority) {
             bestPos = pos;
         }
     }
@@ -88,9 +88,9 @@ bool Scheduler::shouldPreempt(const PCB& runningPcb, const std::vector<PCB>& pcb
         return false;
     }
 
-    // SchedulingPolicy::PRIORITY: alterna se existir processo pronto com prioridade >= atual
+    // SchedulingPolicy::PRIORITY: alterna se existir processo pronto com prioridade efetiva >= atual
     for (std::size_t idx : readyQueue) {
-        if (pcbs[idx].priority >= runningPcb.priority) {
+        if (pcbs[idx].effectivePriority >= runningPcb.effectivePriority) {
             return true;
         }
     }

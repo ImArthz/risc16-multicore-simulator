@@ -16,7 +16,7 @@ ifeq ($(OS),Windows_NT)
         RUN_BIN = ./$(1)
     else
         MKDIR_P = powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path '$(1)' | Out-Null"
-        RM_RF   = powershell -NoProfile -Command "foreach ($$p in '$(1)'.Split(' ',[System.StringSplitOptions]::RemoveEmptyEntries)) { Remove-Item -LiteralPath $$p -Recurse -Force -ErrorAction SilentlyContinue }"
+        RM_RF   = powershell -NoProfile -Command "foreach ($$p in '$(1)'.Split(' ',[System.StringSplitOptions]::RemoveEmptyEntries)) { if (Test-Path -LiteralPath $$p) { Remove-Item -LiteralPath $$p -Recurse -Force -ErrorAction SilentlyContinue } }"
         RUN_BIN = $(subst /,\,$(1))
     endif
 else

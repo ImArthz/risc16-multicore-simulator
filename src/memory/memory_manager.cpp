@@ -426,6 +426,14 @@ uint16_t TanenbaumMemoryManager::inspectWord(int pid, uint16_t logicalAddr) cons
     return proc.backingStore[logicalAddr];
 }
 
+uint32_t TanenbaumMemoryManager::getLogicalLimitWords(int pid) const {
+    auto it = processSpaces.find(pid);
+    if (it == processSpaces.end()) {
+        throw std::out_of_range("TanenbaumMemoryManager::getLogicalLimitWords - PID invalido.");
+    }
+    return it->second.logicalLimitWords;
+}
+
 std::string TanenbaumMemoryManager::policyToString(ReplacementPolicy p) {
     switch (p) {
     case ReplacementPolicy::FIFO:

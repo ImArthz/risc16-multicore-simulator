@@ -1,7 +1,118 @@
 {
-  "total_runs": 98,
+  "total_runs": 108,
   "total_instructions_batch": 3150,
   "total_blocks_batch": 72,
+  "legacy_baseline": {
+    "total_jobs": 12,
+    "total_instructions": 3150,
+    "total_ram_accesses": 4420,
+    "total_disk_accesses": 12,
+    "total_cycles": 5020,
+    "throughput_ipc": 0.6275,
+    "per_job": [
+      {
+        "pid": 1,
+        "name": "b01_heavy_cpu_low.txt",
+        "instructions": 487,
+        "ram_accesses": 571,
+        "disk_accesses": 1,
+        "total_cycles": 621
+      },
+      {
+        "pid": 2,
+        "name": "b02_mem_hotcold_mid.txt",
+        "instructions": 417,
+        "ram_accesses": 621,
+        "disk_accesses": 1,
+        "total_cycles": 671
+      },
+      {
+        "pid": 3,
+        "name": "b03_short_crit.txt",
+        "instructions": 31,
+        "ram_accesses": 39,
+        "disk_accesses": 1,
+        "total_cycles": 89
+      },
+      {
+        "pid": 4,
+        "name": "b04_mem_dirty_high.txt",
+        "instructions": 271,
+        "ram_accesses": 419,
+        "disk_accesses": 1,
+        "total_cycles": 469
+      },
+      {
+        "pid": 5,
+        "name": "b05_short_low.txt",
+        "instructions": 25,
+        "ram_accesses": 32,
+        "disk_accesses": 1,
+        "total_cycles": 82
+      },
+      {
+        "pid": 6,
+        "name": "b06_heavy_mem_low.txt",
+        "instructions": 655,
+        "ram_accesses": 1019,
+        "disk_accesses": 1,
+        "total_cycles": 1069
+      },
+      {
+        "pid": 7,
+        "name": "b07_med_cpu_high.txt",
+        "instructions": 187,
+        "ram_accesses": 221,
+        "disk_accesses": 1,
+        "total_cycles": 271
+      },
+      {
+        "pid": 8,
+        "name": "b08_short_mid.txt",
+        "instructions": 37,
+        "ram_accesses": 46,
+        "disk_accesses": 1,
+        "total_cycles": 96
+      },
+      {
+        "pid": 9,
+        "name": "b09_mem_locality_crit.txt",
+        "instructions": 287,
+        "ram_accesses": 427,
+        "disk_accesses": 1,
+        "total_cycles": 477
+      },
+      {
+        "pid": 10,
+        "name": "b10_long_cpu_mid.txt",
+        "instructions": 367,
+        "ram_accesses": 431,
+        "disk_accesses": 1,
+        "total_cycles": 481
+      },
+      {
+        "pid": 11,
+        "name": "b11_short_high.txt",
+        "instructions": 19,
+        "ram_accesses": 25,
+        "disk_accesses": 1,
+        "total_cycles": 75
+      },
+      {
+        "pid": 12,
+        "name": "b12_mem_mixed_mid.txt",
+        "instructions": 367,
+        "ram_accesses": 569,
+        "disk_accesses": 1,
+        "total_cycles": 619
+      }
+    ]
+  },
+  "calibration_zero_overhead": {
+    "makespan_cycles": 4420,
+    "total_instructions": 3150,
+    "matches_legacy_ram": true
+  },
   "workloads": [
     {
       "pid": 1,
@@ -108,17 +219,23 @@
         "4": 2653,
         "8": 2098
       },
+      "seq_speedup": {
+        "1": 1.0,
+        "2": 1.699,
+        "4": 3.023,
+        "8": 3.823
+      },
       "rel_speedup": {
         "1": 1.0,
         "2": 1.699,
         "4": 3.023,
         "8": 3.823
       },
-      "abs_speedup_vs_fcfs1": {
-        "1": 1.0,
-        "2": 1.699,
-        "4": 3.023,
-        "8": 3.823
+      "legacy_speedup": {
+        "1": 0.626,
+        "2": 1.064,
+        "4": 1.892,
+        "8": 2.393
       },
       "ipc": {
         "1": 0.3928,
@@ -152,17 +269,23 @@
         "4": 3193,
         "8": 2195
       },
+      "seq_speedup": {
+        "1": 1.0,
+        "2": 1.582,
+        "4": 2.512,
+        "8": 3.654
+      },
       "rel_speedup": {
         "1": 1.0,
         "2": 1.582,
         "4": 2.512,
         "8": 3.654
       },
-      "abs_speedup_vs_fcfs1": {
-        "1": 1.0,
-        "2": 1.582,
-        "4": 2.512,
-        "8": 3.654
+      "legacy_speedup": {
+        "1": 0.626,
+        "2": 0.99,
+        "4": 1.572,
+        "8": 2.287
       },
       "ipc": {
         "1": 0.3928,
@@ -196,17 +319,23 @@
         "4": 2958,
         "8": 1879
       },
+      "seq_speedup": {
+        "1": 0.955,
+        "2": 1.664,
+        "4": 2.711,
+        "8": 4.268
+      },
       "rel_speedup": {
         "1": 1.0,
         "2": 1.742,
         "4": 2.839,
         "8": 4.469
       },
-      "abs_speedup_vs_fcfs1": {
-        "1": 0.955,
-        "2": 1.664,
-        "4": 2.711,
-        "8": 4.268
+      "legacy_speedup": {
+        "1": 0.598,
+        "2": 1.041,
+        "4": 1.697,
+        "8": 2.672
       },
       "ipc": {
         "1": 0.3751,
@@ -240,17 +369,23 @@
         "4": 3068,
         "8": 1946
       },
+      "seq_speedup": {
+        "1": 0.988,
+        "2": 1.735,
+        "4": 2.614,
+        "8": 4.121
+      },
       "rel_speedup": {
         "1": 1.0,
         "2": 1.757,
         "4": 2.647,
         "8": 4.173
       },
-      "abs_speedup_vs_fcfs1": {
-        "1": 0.988,
-        "2": 1.735,
-        "4": 2.614,
-        "8": 4.121
+      "legacy_speedup": {
+        "1": 0.618,
+        "2": 1.086,
+        "4": 1.636,
+        "8": 2.58
       },
       "ipc": {
         "1": 0.3879,
@@ -525,5 +660,82 @@
       3815.75,
       3250.5
     ]
-  }
+  },
+  "fig6_gantt": {
+    "gantt_4c_fcfs_np": {
+      "makespan": 2653,
+      "wt": 620.25,
+      "tt": 1417.75,
+      "util": 90.18
+    },
+    "gantt_4c_sjn_np": {
+      "makespan": 3193,
+      "wt": 381.75,
+      "tt": 1143.25,
+      "util": 71.55
+    },
+    "gantt_4c_rr_p": {
+      "makespan": 2958,
+      "wt": 900.08,
+      "tt": 1724.83,
+      "util": 86.18
+    }
+  },
+  "aging_sweep": [
+    {
+      "aging": 0,
+      "makespan": 3198,
+      "context_switches": 6,
+      "mem_faults": 82,
+      "avg_wt": 543.5,
+      "avg_rt": 489.5,
+      "low_prio_avg_rt": 1409.0,
+      "low_prio_max_rt": 1591,
+      "jain": 0.7778
+    },
+    {
+      "aging": 20,
+      "makespan": 7650,
+      "context_switches": 143,
+      "mem_faults": 350,
+      "avg_wt": 1842.33,
+      "avg_rt": 178.58,
+      "low_prio_avg_rt": 408.33,
+      "low_prio_max_rt": 416,
+      "jain": 0.8992
+    },
+    {
+      "aging": 40,
+      "makespan": 7372,
+      "context_switches": 116,
+      "mem_faults": 342,
+      "avg_wt": 1801.5,
+      "avg_rt": 182.58,
+      "low_prio_avg_rt": 412.67,
+      "low_prio_max_rt": 424,
+      "jain": 0.7388
+    },
+    {
+      "aging": 80,
+      "makespan": 5345,
+      "context_switches": 58,
+      "mem_faults": 212,
+      "avg_wt": 1156.08,
+      "avg_rt": 226.5,
+      "low_prio_avg_rt": 522.33,
+      "low_prio_max_rt": 565,
+      "jain": 0.8166
+    },
+    {
+      "aging": 160,
+      "makespan": 3832,
+      "context_switches": 24,
+      "mem_faults": 126,
+      "avg_wt": 680.92,
+      "avg_rt": 272.75,
+      "low_prio_avg_rt": 644.67,
+      "low_prio_max_rt": 743,
+      "jain": 0.6873
+    }
+  ]
 }

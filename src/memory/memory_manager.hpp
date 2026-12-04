@@ -173,6 +173,9 @@ public:
     /** Consulta uma palavra do espaço do processo (RAM se residente, senão backing store) sem alterar estatísticas. */
     uint16_t inspectWord(int pid, uint16_t logicalAddr) const;
 
+    /** Retorna o limite total do espaço lógico do processo em palavras de 16 bits. */
+    uint32_t getLogicalLimitWords(int pid) const;
+
     const MemoryConfig& getConfig() const noexcept { return config; }
     uint32_t getBlockSizeWords() const noexcept { return blockSizeWords; }
     uint16_t getTotalFrames() const noexcept { return totalFrames; }

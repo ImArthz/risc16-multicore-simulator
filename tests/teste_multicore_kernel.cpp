@@ -254,6 +254,151 @@ void testMulticoreSpeedupAndDeterminism() {
               << (static_cast<double>(r1.totalMakespanCycles) / r4a.totalMakespanCycles) << "x)\n";
 }
 
+void testPriorityAgingReducesLowPriorityStarvation() {
+    std::vector<JobData> batch = {
+        makeCountdownJob(1, "heavy_hi_1", 25, 8, 120),
+        makeCountdownJob(2, "heavy_hi_2", 25, 8, 120),
+        makeCountdownJob(3, "short_low",   2, 1,  15)
+    };
+
+    SimulationConfig noAging;
+    noAging.numCores = 1;
+    noAging.schedPolicy = SchedulingPolicy::PRIORITY;
+    noAging.preemptionMode = PreemptionMode::PREEMPTIVE;
+    noAging.quantum = 10;
+    noAging.agingInterval = 0;
+    noAging.quiet = true;
+
+    MulticoreKernel kNo(noAging);
+    kNo.loadBatchFromJobs(batch);
+    SimulationReport rNo = kNo.run();
+
+    SimulationConfig withAging = noAging;
+    withAging.agingInterval = 30;
+
+    MulticoreKernel kAg(withAging);
+    kAg.loadBatchFromJobs(batch);
+    SimulationReport rAg = kAg.run();
+
+    CHECK(rNo.completedJobs == 3 && rAg.completedJobs == 3);
+    CHECK(rAg.pcbs[2].responseTime() < rNo.pcbs[2].responseTime());
+    CHECK(rAg.jainFairnessIndex > rNo.jainFairnessIndex);
+    for (const auto& p : rAg.pcbs) {
+        CHECK(p.waitingCycles + p.runningCycles + p.stallCycles == p.turnaroundTime());
+    }
+
+    std::cout << "[OK] testPriorityAgingReducesLowPriorityStarvation (RT low: "
+              << rNo.pcbs[2].responseTime() << " -> " << rAg.pcbs[2].responseTime()
+              << ", Jain: " << rNo.jainFairnessIndex << " -> " << rAg.jainFairnessIndex << ")\n";
+}
+
+void testTimelineTraceConservation() {
+    std::vector<JobData> batch;
+    for (int i = 1; i <= 6; ++i) {
+        batch.push_back(makeCountdownJob(i, "trace_" + std::to_string(i), 8, i, 40));
+    }
+
+    SimulationConfig cfg;
+    cfg.numCores = 4;
+    cfg.schedPolicy = SchedulingPolicy::RR;
+    cfg.preemptionMode = PreemptionMode::PREEMPTIVE;
+    cfg.quantum = 12;
+    cfg.contextSwitchCost = 2;
+    cfg.enableTrace = true;
+    cfg.quiet = true;
+
+    MulticoreKernel k(cfg);
+    k.loadBatchFromJobs(batch);
+    SimulationReport rep = k.run();
+    CHECK(rep.completedJobs == 6 && !rep.timeline.empty());
+
+    for (uint32_t c = 0; c < cfg.numCores; ++c) {
+        uint64_t expectedStart = 0;
+        uint64_t runSum = 0, stallSum = 0, csSum = 0, idleSum = 0;
+        for (const auto& seg : rep.timeline) {
+            if (seg.coreId != c) {
+                continue;
+            }
+            CHECK(seg.startCycle == expectedStart);
+            CHECK(seg.endCycle > seg.startCycle);
+            const uint64_t dur = seg.endCycle - seg.startCycle;
+            if (seg.state == "RUN") {
+                CHECK(seg.pid > 0);
+                runSum += dur;
+            } else if (seg.state == "STALL") {
+                CHECK(seg.pid > 0);
+                stallSum += dur;
+            } else if (seg.state == "CS") {
+                csSum += dur;
+            } else if (seg.state == "IDLE") {
+                idleSum += dur;
+            } else {
+                CHECK(false);
+            }
+            expectedStart = seg.endCycle;
+        }
+        CHECK(expectedStart == rep.totalMakespanCycles);
+        CHECK(runSum == rep.coreMetrics[c].usefulCycles);
+        CHECK(stallSum == rep.coreMetrics[c].stallCycles);
+        CHECK(csSum == rep.coreMetrics[c].overheadCycles);
+        CHECK(idleSum == rep.coreMetrics[c].idleCycles);
+    }
+
+    std::cout << "[OK] testTimelineTraceConservation (4 cores x " << rep.totalMakespanCycles
+              << " ciclos verificados)\n";
+}
+
+void testMulticoreSelfCheckParityUnderThrashing() {
+    const std::vector<std::string> jobPaths = {
+        "tests/benchmark/b02_mem_hotcold_mid.txt",
+        "tests/benchmark/b04_mem_dirty_high.txt",
+        "tests/benchmark/b06_heavy_mem_low.txt",
+        "tests/benchmark/b09_mem_locality_crit.txt"
+    };
+    const uint32_t coreCounts[3] = {1, 2, 4};
+    const SchedulingPolicy policies[4] = {
+        SchedulingPolicy::FCFS,
+        SchedulingPolicy::SJN,
+        SchedulingPolicy::RR,
+        SchedulingPolicy::PRIORITY
+    };
+    const PreemptionMode modes[2] = {
+        PreemptionMode::NON_PREEMPTIVE,
+        PreemptionMode::PREEMPTIVE
+    };
+
+    int scenariosPassed = 0;
+    for (uint32_t nc : coreCounts) {
+        for (SchedulingPolicy pol : policies) {
+            for (PreemptionMode mode : modes) {
+                SimulationConfig cfg;
+                cfg.numCores = nc;
+                cfg.schedPolicy = pol;
+                cfg.preemptionMode = mode;
+                cfg.quantum = 15;
+                cfg.contextSwitchCost = 2;
+                cfg.agingInterval = (pol == SchedulingPolicy::PRIORITY && mode == PreemptionMode::PREEMPTIVE) ? 40 : 0;
+                cfg.memoryConfig.userFrames = 6; // Escassez severa de RAM com dirty write-back + preempcao
+                cfg.memoryConfig.policy = ReplacementPolicy::LRU;
+                cfg.runSelfCheck = true;
+                cfg.quiet = true;
+
+                MulticoreKernel k(cfg);
+                CHECK(k.loadBatchFromDisk(jobPaths));
+                SimulationReport rep = k.run();
+                CHECK(rep.completedJobs == 4 && rep.failedJobs == 0);
+                CHECK(rep.selfCheckExecuted && rep.selfCheckPassed);
+                CHECK(rep.memoryStats.dirtyWriteBacks > 0);
+                scenariosPassed++;
+            }
+        }
+    }
+
+    CHECK(scenariosPassed == 24);
+    std::cout << "[OK] testMulticoreSelfCheckParityUnderThrashing (" << scenariosPassed
+              << "/24 cenarios bit-a-bit identicos ao legado)\n";
+}
+
 } // namespace
 
 int main() {
@@ -262,6 +407,9 @@ int main() {
     testAllEightPolicyModeCombinationsAndQuantumGranularity();
     testErrorTelemetryAndThrashingSafety();
     testMulticoreSpeedupAndDeterminism();
+    testPriorityAgingReducesLowPriorityStarvation();
+    testTimelineTraceConservation();
+    testMulticoreSelfCheckParityUnderThrashing();
     std::cout << "Todos os testes do MulticoreKernel passaram.\n";
     return 0;
 }

@@ -51,12 +51,15 @@ void printHelp(const char* prog) {
               << "  --mode <modo>                non-preemptive | preemptive (padrao: preemptive)\n"
               << "  --quantum <Q>                Quantum em ciclos ativos (padrao: 20)\n"
               << "  --cs-cost <C>                Custo de troca de contexto em ciclos (padrao: 2)\n"
+              << "  --aging <A>                  Intervalo de aging em ciclos READY para PRIORITY (0=off, padrao: 0)\n"
               << "  --mem-policy <mp>            fifo | lru (padrao: lru)\n"
               << "  --frames <F>                 Molduras fisicas de usuario na RAM unificada (padrao: 16)\n"
               << "  --offset-bits <K>            Bits de deslocamento interno (bloco = 2^K palavras, padrao: 4)\n"
               << "  --ram-latency <L>            Latencia de acesso RAM em ciclos (padrao: 1)\n"
               << "  --disk-latency <D>           Latencia de leitura/write-back em disco (padrao: 50)\n"
               << "  --bus-contention <0|1>       Modela contencao no barramento compartilhado (padrao: 1)\n"
+              << "  --trace                      Exporta linha do tempo por nucleo em timeline.csv\n"
+              << "  --self-check                 Verifica paridade bit-a-bit (R0..R7, PC, RAM) com o baseline\n"
               << "  --log-dir <dir>              Diretorio de saida dos logs/CSVs (padrao: logs/default)\n"
               << "  --append-csv <arquivo.csv>   Anexa linha de resumo no CSV mestre de experimentos\n"
               << "  --label <nome>               Rotulo do experimento nos logs/CSVs\n"
@@ -105,6 +108,12 @@ int main(int argc, char* argv[]) {
                 config.quantum = parseUintStrict(requireVal(arg), arg, 1, 1000000);
             } else if (arg == "--cs-cost") {
                 config.contextSwitchCost = parseUintStrict(requireVal(arg), arg, 0, 10000);
+            } else if (arg == "--aging") {
+                config.agingInterval = parseUintStrict(requireVal(arg), arg, 0, 1000000);
+            } else if (arg == "--trace") {
+                config.enableTrace = true;
+            } else if (arg == "--self-check") {
+                config.runSelfCheck = true;
             } else if (arg == "--mem-policy") {
                 std::string mp = toLower(requireVal(arg));
                 if (mp == "fifo") config.memoryConfig.policy = ReplacementPolicy::FIFO;
@@ -166,6 +175,10 @@ int main(int argc, char* argv[]) {
             MulticoreKernel::printSummary(report);
         }
         MulticoreKernel::exportLogs(report, config.logDir, appendCsv);
+        if (report.selfCheckExecuted && !report.selfCheckPassed) {
+            std::cerr << "[Erro Self-Check] " << report.selfCheckDetails << "\n";
+            return 2;
+        }
     } catch (const std::exception& e) {
         std::cerr << "[Erro Simulador] " << e.what() << "\n";
         return 1;

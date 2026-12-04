@@ -1,0 +1,106 @@
+{
+  "total_jobs": 12,
+  "total_instructions": 3150,
+  "total_ram_accesses": 4420,
+  "total_disk_accesses": 12,
+  "total_cycles": 5020,
+  "throughput_ipc": 0.6275,
+  "per_job": [
+    {
+      "pid": 1,
+      "name": "b01_heavy_cpu_low.txt",
+      "instructions": 487,
+      "ram_accesses": 571,
+      "disk_accesses": 1,
+      "total_cycles": 621
+    },
+    {
+      "pid": 2,
+      "name": "b02_mem_hotcold_mid.txt",
+      "instructions": 417,
+      "ram_accesses": 621,
+      "disk_accesses": 1,
+      "total_cycles": 671
+    },
+    {
+      "pid": 3,
+      "name": "b03_short_crit.txt",
+      "instructions": 31,
+      "ram_accesses": 39,
+      "disk_accesses": 1,
+      "total_cycles": 89
+    },
+    {
+      "pid": 4,
+      "name": "b04_mem_dirty_high.txt",
+      "instructions": 271,
+      "ram_accesses": 419,
+      "disk_accesses": 1,
+      "total_cycles": 469
+    },
+    {
+      "pid": 5,
+      "name": "b05_short_low.txt",
+      "instructions": 25,
+      "ram_accesses": 32,
+      "disk_accesses": 1,
+      "total_cycles": 82
+    },
+    {
+      "pid": 6,
+      "name": "b06_heavy_mem_low.txt",
+      "instructions": 655,
+      "ram_accesses": 1019,
+      "disk_accesses": 1,
+      "total_cycles": 1069
+    },
+    {
+      "pid": 7,
+      "name": "b07_med_cpu_high.txt",
+      "instructions": 187,
+      "ram_accesses": 221,
+      "disk_accesses": 1,
+      "total_cycles": 271
+    },
+    {
+      "pid": 8,
+      "name": "b08_short_mid.txt",
+      "instructions": 37,
+      "ram_accesses": 46,
+      "disk_accesses": 1,
+      "total_cycles": 96
+    },
+    {
+      "pid": 9,
+      "name": "b09_mem_locality_crit.txt",
+      "instructions": 287,
+      "ram_accesses": 427,
+      "disk_accesses": 1,
+      "total_cycles": 477
+    },
+    {
+      "pid": 10,
+      "name": "b10_long_cpu_mid.txt",
+      "instructions": 367,
+      "ram_accesses": 431,
+      "disk_accesses": 1,
+      "total_cycles": 481
+    },
+    {
+      "pid": 11,
+      "name": "b11_short_high.txt",
+      "instructions": 19,
+      "ram_accesses": 25,
+      "disk_accesses": 1,
+      "total_cycles": 75
+    },
+    {
+      "pid": 12,
+      "name": "b12_mem_mixed_mid.txt",
+      "instructions": 367,
+      "ram_accesses": 569,
+      "disk_accesses": 1,
+      "total_cycles": 619
+    }
+  ]
+}

@@ -232,20 +232,20 @@
   <main class="container">
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-val">4,47&times;</div>
-        <div class="kpi-label">Speedup relativo com 8 núcleos (RR-P) e 4,27&times; sobre o baseline FCFS</div>
+        <div class="kpi-val">4,27&times;</div>
+        <div class="kpi-label">Speedup sobre T<sub>seq</sub> (n=1 MMU) com 8 núcleos e 2,67&times; sobre o --baseline legado</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-val">-89,9%</div>
-        <div class="kpi-label">Redução no tempo médio de espera com SJN em 4 núcleos vs. FCFS 1c</div>
+        <div class="kpi-label">Redução na espera média com SJN 4c; aging reduz 3,45&times; a latência de baixa prioridade</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-val">-48,3%</div>
         <div class="kpi-label">Faltas de bloco no LRU vs. FIFO em 48 molduras (-37,0% no makespan)</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-val">98 / 8</div>
-        <div class="kpi-label">Simulações determinísticas executadas e 8 suítes de testes aprovadas</div>
+        <div class="kpi-val">108 / 24&times;</div>
+        <div class="kpi-label">Simulações determinísticas e auditoria --self-check bit-a-bit aprovada</div>
       </div>
     </div>
 
@@ -254,28 +254,28 @@
       <div class="cards-3">
         <div class="card">
           <h3>Núcleo SMP &amp; Lote Fechado</h3>
-          <p>Motor determinístico de ciclos discretos com <em>n</em> CPUs RISC 16-bits desacopladas via <code>IMemoryBus</code>, preservação da ISA (incluindo <code>BEQ</code>) e travamento de admissão em <code>t = 0</code>.</p>
+          <p>Motor determinístico de ciclos discretos com <em>n</em> CPUs RISC 16-bits desacopladas via <code>IMemoryBus</code>, calibração exata contra <code>--baseline</code> (4.420 ciclos RAM) e auditoria <code>--self-check</code>.</p>
         </div>
         <div class="card">
           <h3>MMU no Modelo Tanenbaum</h3>
           <p>Fatiamento de bits (<code>bloco | deslocamento</code>), proteção por segmento (<code>.text</code> R-X / <code>.data</code> RW-), moldura 0 reservada ao SO, <em>backing store</em> em disco e políticas FIFO e LRU com <em>write-back</em>.</p>
         </div>
         <div class="card">
-          <h3>Escalonadores &amp; Telemetria</h3>
-          <p>FCFS, SJN, Round Robin e Prioridade nos modos não preemptivo e preemptivo (salvamento de <code>CPUContext</code> no PCB) com exportação automática em <code>.log</code> e <code>.csv</code>.</p>
+          <h3>Escalonadores, Aging &amp; Gantt</h3>
+          <p>FCFS, SJN, Round Robin e Prioridade com <code>--aging</code> opcional, Índice de Justiça de Jain e exportação automática de <code>.log</code>, <code>.csv</code> e <code>timeline.csv</code> (<code>--trace</code>).</p>
         </div>
       </div>
     </section>
 
     <section>
-      <h2>Resumo Comparativo (Baseline Single-Core vs. Multicore)</h2>
+      <h2>Resumo Comparativo (Baseline Legado vs. T<sub>seq</sub> e Multicore)</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Cenário Experimental</th>
               <th>Makespan</th>
-              <th>Speedup Rel.</th>
+              <th>Speedup (T<sub>seq</sub>/T<sub>n</sub>)</th>
               <th>Espera Média</th>
               <th>Retorno Médio</th>
               <th>Util. CPU (%)</th>
@@ -284,15 +284,17 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>Baseline 1c: FCFS (NP, 64f, LRU)</td><td>8.020</td><td>1,00&times;</td><td>3.811,58</td><td>4.479,92</td><td>100,00</td><td>0,3928</td><td>72</td></tr>
-            <tr><td>Baseline 1c: SJN (NP, 64f, LRU)</td><td>8.020</td><td>1,00&times;</td><td>2.196,17</td><td>2.864,50</td><td>100,00</td><td>0,3928</td><td>72</td></tr>
-            <tr><td>Baseline 1c: RR (P, 64f, LRU)</td><td>8.398</td><td>1,00&times;</td><td>5.267,92</td><td>5.936,25</td><td>100,00</td><td>0,3751</td><td>72</td></tr>
-            <tr><td>Baseline 1c: Prio (P, 64f, LRU)</td><td>8.120</td><td>1,00&times;</td><td>3.304,83</td><td>3.973,17</td><td>100,00</td><td>0,3879</td><td>72</td></tr>
+            <tr><td>Baseline Legado (--baseline, sem pag.)</td><td>5.020</td><td>1,60&times; (vs. T<sub>seq</sub>)</td><td>&mdash;</td><td>&mdash;</td><td>100,00</td><td>0,6275</td><td>0 (12 disco)</td></tr>
+            <tr><td>Calibração 1c MMU (disco/CS/bus = 0)</td><td>4.420</td><td>&mdash;</td><td>2.092,25</td><td>2.460,58</td><td>100,00</td><td>0,7127</td><td>0</td></tr>
+            <tr><td>Sequencial 1c: FCFS (NP, 64f, LRU, T<sub>seq</sub>)</td><td>8.020</td><td>1,00&times;</td><td>3.811,58</td><td>4.479,92</td><td>100,00</td><td>0,3928</td><td>72</td></tr>
+            <tr><td>Sequencial 1c: SJN (NP, 64f, LRU)</td><td>8.020</td><td>1,00&times;</td><td>2.196,17</td><td>2.864,50</td><td>100,00</td><td>0,3928</td><td>72</td></tr>
+            <tr><td>Sequencial 1c: RR (P, 64f, LRU)</td><td>8.398</td><td>0,95&times;</td><td>5.267,92</td><td>5.936,25</td><td>100,00</td><td>0,3751</td><td>72</td></tr>
+            <tr><td>Sequencial 1c: Prio (P, 64f, LRU)</td><td>8.120</td><td>0,99&times;</td><td>3.304,83</td><td>3.973,17</td><td>100,00</td><td>0,3879</td><td>72</td></tr>
             <tr><td>Multicore 4c: FCFS (NP, 64f, LRU)</td><td>2.653</td><td>3,02&times;</td><td>620,25</td><td>1.417,75</td><td>90,18</td><td>1,1873</td><td>72</td></tr>
             <tr><td>Multicore 4c: SJN (NP, 64f, LRU)</td><td>3.193</td><td>2,51&times;</td><td>381,75</td><td>1.143,25</td><td>71,55</td><td>0,9865</td><td>72</td></tr>
-            <tr><td>Multicore 4c: RR (P, 64f, LRU)</td><td>2.958</td><td>2,84&times;</td><td>900,08</td><td>1.724,83</td><td>86,18</td><td>1,0649</td><td>72</td></tr>
-            <tr><td>Multicore 4c: Prio (P, 64f, LRU)</td><td>3.068</td><td>2,65&times;</td><td>566,92</td><td>1.346,33</td><td>76,30</td><td>1,0267</td><td>72</td></tr>
-            <tr><td><strong>Multicore 8c: RR (P, 64f, LRU)</strong></td><td><strong>1.879</strong></td><td><strong>4,47&times;</strong></td><td><strong>87,50</strong></td><td><strong>1.003,50</strong></td><td>73,35</td><td><strong>1,6764</strong></td><td>72</td></tr>
+            <tr><td>Multicore 4c: RR (P, 64f, LRU)</td><td>2.958</td><td>2,71&times;</td><td>900,08</td><td>1.724,83</td><td>86,18</td><td>1,0649</td><td>72</td></tr>
+            <tr><td>Multicore 4c: Prio (P, 64f, LRU)</td><td>3.068</td><td>2,61&times;</td><td>566,92</td><td>1.346,33</td><td>76,30</td><td>1,0267</td><td>72</td></tr>
+            <tr><td><strong>Multicore 8c: RR (P, 64f, LRU)</strong></td><td><strong>1.879</strong></td><td><strong>4,27&times;</strong></td><td><strong>87,50</strong></td><td><strong>1.003,50</strong></td><td>73,35</td><td><strong>1,6764</strong></td><td>72</td></tr>
             <tr><td>Memória 4c: RR (P, 32f, FIFO)</td><td>10.334</td><td>&mdash;</td><td>2.452,92</td><td>5.672,92</td><td>94,26</td><td>0,3048</td><td>502</td></tr>
             <tr><td><strong>Memória 4c: RR (P, 32f, LRU)</strong></td><td><strong>8.158</strong></td><td>&mdash;</td><td><strong>1.814,25</strong></td><td><strong>4.328,08</strong></td><td>93,40</td><td><strong>0,3861</strong></td><td><strong>385</strong></td></tr>
           </tbody>
@@ -305,7 +307,7 @@
       <div class="fig-grid">
         <figure>
           <img src="./figures/fig1_speedup_throughput.png" alt="Escalabilidade Multicore e Throughput IPC">
-          <figcaption><strong>Fig. 1.</strong> Comparação multicore vs. baseline single-core (n = 1): speedup relativo por política frente à Lei de Amdahl (f<sub>p</sub> = 0,85) e vazão global em IPC com 64 molduras e LRU.</figcaption>
+          <figcaption><strong>Fig. 1.</strong> Comparação multicore vs. baseline single-core: speedup por referência única (T<sub>seq</sub>/T<sub>n</sub>) frente à Lei de Amdahl (f<sub>p</sub> = 0,85), limiar do --baseline legado e vazão global em IPC.</figcaption>
         </figure>
         <figure>
           <img src="./figures/fig2_policies_wt_tt.png" alt="Comparação de Políticas de Escalonamento">
@@ -316,12 +318,16 @@
           <figcaption><strong>Fig. 3.</strong> Decomposição percentual dos ciclos por núcleo (execução útil, stall de disco/barramento, overhead de troca de contexto e ociosidade) e eficiência paralela S(n)/n.</figcaption>
         </figure>
         <figure>
+          <img src="./figures/fig6_gantt_4c.png" alt="Diagrama de Gantt em 4 Núcleos">
+          <figcaption><strong>Fig. 6.</strong> Diagrama de Gantt determinístico em 4 núcleos (64 molduras, LRU), evidenciando efeito comboio no FCFS-NP, efeito de cauda no SJN-NP (P6 isolado em C2) e intercalação no RR-P.</figcaption>
+        </figure>
+        <figure>
           <img src="./figures/fig4_memory_fifo_vs_lru.png" alt="FIFO vs LRU na MMU Tanenbaum">
           <figcaption><strong>Fig. 4.</strong> Faltas de bloco e impacto no makespan global entre FIFO e LRU variando a capacidade física de 8 a 64 molduras de usuário (4 núcleos, RR-P).</figcaption>
         </figure>
         <figure>
           <img src="./figures/fig5_quantum_sensitivity.png" alt="Sensibilidade ao Quantum">
-          <figcaption><strong>Fig. 5.</strong> Sensibilidade ao tamanho do quantum Q no modo preemptivo: queda nas trocas de contexto versus crescimento monotônico do tempo médio de resposta.</figcaption>
+          <figcaption><strong>Fig. 5.</strong> Sensibilidade ao tamanho do quantum Q no modo preemptivo: queda nas trocas de contexto versus crescimento monotônico do tempo médio de resposta e pico de interferência em Q = 35.</figcaption>
         </figure>
       </div>
     </section>
@@ -331,8 +337,8 @@
       <pre><code>git clone https://github.com/ImArthz/risc16-multicore-simulator.git
 cd risc16-multicore-simulator
 make clean &amp;&amp; make          # Windows: mingw32-make clean &amp;&amp; mingw32-make
-make test                   # Executa as 8 suites de teste
-./simulador --cores 4 --policy rr --mode preemptive --quantum 20 --mem-policy lru --frames 32 --log-dir logs/exp4c tests/benchmark/*.txt</code></pre>
+make test                   # Executa as 8 suites (inclui --self-check 24x)
+./simulador --cores 4 --policy rr --mode preemptive --quantum 20 --mem-policy lru --frames 32 --trace --self-check --log-dir logs/exp4c tests/benchmark/*.txt</code></pre>
     </section>
   </main>
 

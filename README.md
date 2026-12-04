@@ -43,7 +43,8 @@ risc16-multicore-simulator/
 │   ├── teste_mmu_tanenbaum.cpp          # Testes da MMU (bit-slicing, proteção, dirty WB, Belady)
 │   └── teste_multicore_kernel.cpp       # Testes de lote fechado, 4 políticas, preempção e determinismo
 ├── experiments/
-│   ├── results.csv                      # Resultados consolidados das 98 simulações
+│   ├── results.csv                      # Resultados consolidados das 108 simulações (inclui calibração e aging)
+│   ├── baseline_legacy.json             # Métricas do executor --baseline legado sobre os 12 workloads
 │   └── analysis_summary.json            # Sumário numérico extraído dos experimentos
 └── scripts/
     ├── generate_benchmarks.py           # Gera os 12 programas de teste do lote
@@ -83,7 +84,7 @@ mingw32-make test  # Windows
 
 # Exemplo parametrizado sobre o lote de 12 benchmarks (em PowerShell/CMD use .\simulador.exe em uma única linha)
 ./simulador --cores 4 --policy rr --mode preemptive --quantum 20 --cs-cost 2 \
-            --mem-policy lru --frames 32 --offset-bits 4 \
+            --mem-policy lru --frames 32 --offset-bits 4 --trace --self-check \
             --log-dir logs/exp_4c_rr_lru \
             tests/benchmark/*.txt
 ```
@@ -96,12 +97,15 @@ mingw32-make test  # Windows
 | `--mode <modo>` | `non-preemptive` ou `preemptive` | `preemptive` |
 | `--quantum <Q>` | Fatia de tempo (`quantum`) em ciclos ativos de CPU/RAM | `20` |
 | `--cs-cost <C>` | Custo de salvamento/restauração de contexto (ciclos) | `2` |
+| `--aging <A>` | Envelhecimento para `PRIORITY`: incrementa prioridade efetiva a cada `A` ciclos em `READY` (`0` desativa) | `0` |
 | `--mem-policy <mp>` | Política de substituição de molduras: `fifo` ou `lru` | `lru` |
 | `--frames <F>` | Número de molduras físicas de usuário na RAM unificada | `16` |
 | `--offset-bits <K>` | Bits de deslocamento interno (tamanho do bloco = 2^K palavras) | `4` |
 | `--ram-latency <L>` | Latência de acesso à RAM (ciclos) | `1` |
 | `--disk-latency <D>` | Latência de leitura/write-back em disco (ciclos) | `50` |
 | `--bus-contention <0\|1>` | Ativa (1) ou desativa (0) contenção no barramento de memória | `1` |
+| `--trace` | Exporta linha do tempo por núcleo (`timeline.csv`) para diagrama de Gantt | *desligado* |
+| `--self-check` | Audita paridade bit-a-bit (`R0..R7`, `PC` e RAM lógica) contra o executor legado | *desligado* |
 | `--log-dir <dir>` | Pasta de saída (`simulation.log`, `summary.csv`, `processes.csv`, `cores.csv`) | `logs/default` |
 | `--append-csv <arq>` | Anexa a linha de resumo ao CSV mestre especificado | *vazio* |
 | `--label <nome>` | Rótulo identificador do experimento nos logs e CSVs | `default` |

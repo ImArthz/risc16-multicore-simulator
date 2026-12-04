@@ -1,5 +1,8 @@
 #include "multicore_kernel.hpp"
+#include "../memory.hpp"
+#include "../../loader/clock_core.hpp"
 #include "../../loader/parser.hpp"
+#include "../../loader/ram_loader.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -88,6 +91,7 @@ void MulticoreKernel::loadBatchFromJobs(const std::vector<JobData>& jobs) {
     mmu.reset();
     scheduler.configure(config.schedPolicy, config.preemptionMode);
     pcbs.clear();
+    loadedJobs.clear();
     globalCycle = 0;
     totalBusContentionCycles = 0;
 
@@ -106,6 +110,7 @@ void MulticoreKernel::loadBatchFromJobs(const std::vector<JobData>& jobs) {
     int nextAutoPid = 1;
 
     pcbs.reserve(jobs.size());
+    loadedJobs.reserve(jobs.size());
     for (std::size_t i = 0; i < jobs.size(); ++i) {
         const JobData& job = jobs[i];
         int assignedPid = job.id;
@@ -117,6 +122,10 @@ void MulticoreKernel::loadBatchFromJobs(const std::vector<JobData>& jobs) {
         }
         usedPids.insert(assignedPid);
 
+        JobData storedJob = job;
+        storedJob.id = assignedPid;
+        loadedJobs.push_back(std::move(storedJob));
+
         PCB pcb;
         pcb.pid = assignedPid;
         if (job.nomeArquivo.empty()) {
@@ -126,6 +135,8 @@ void MulticoreKernel::loadBatchFromJobs(const std::vector<JobData>& jobs) {
             pcb.name = base.empty() ? job.nomeArquivo : base;
         }
         pcb.priority = job.priority;
+        pcb.effectivePriority = job.priority;
+        pcb.readyAgeCycles = 0;
         pcb.estimatedBurst = (job.estimatedBurst > 0)
                                  ? job.estimatedBurst
                                  : std::max<uint64_t>(1, static_cast<uint64_t>(job.instrucoes.size()));
@@ -185,6 +196,28 @@ SimulationReport MulticoreKernel::run() {
     }
 
     // Laço determinístico de ciclos discretos para os n núcleos
+    std::vector<TimelineSegment> openSegments(config.numCores);
+    std::vector<bool> hasOpenSegment(config.numCores, false);
+    std::vector<TimelineSegment> timelineSegments;
+
+    auto recordCycleSegment = [&](uint32_t coreId, int segPid, const char* segState) {
+        if (!config.enableTrace) {
+            return;
+        }
+        if (hasOpenSegment[coreId] &&
+            openSegments[coreId].pid == segPid &&
+            openSegments[coreId].state == segState &&
+            openSegments[coreId].endCycle == globalCycle) {
+            openSegments[coreId].endCycle = globalCycle + 1;
+            return;
+        }
+        if (hasOpenSegment[coreId]) {
+            timelineSegments.push_back(std::move(openSegments[coreId]));
+        }
+        openSegments[coreId] = TimelineSegment{coreId, segPid, segState, globalCycle, globalCycle + 1};
+        hasOpenSegment[coreId] = true;
+    };
+
     while (!allProcessesFinished()) {
         // 1. Despacho de processos prontos para núcleos ociosos
         for (uint32_t c = 0; c < config.numCores; ++c) {
@@ -200,6 +233,8 @@ SimulationReport MulticoreKernel::run() {
                 pcb.state = ProcessState::RUNNING;
                 pcb.assignedCore = static_cast<int>(c);
                 pcb.quantumUsed = 0;
+                pcb.effectivePriority = pcb.priority;
+                pcb.readyAgeCycles = 0;
                 if (pcb.firstRunCycle == std::numeric_limits<uint64_t>::max()) {
                     pcb.firstRunCycle = globalCycle;
                 }
@@ -270,10 +305,19 @@ SimulationReport MulticoreKernel::run() {
             break;
         }
 
-        // 3. Avanço de 1 ciclo discreto e contabilização de espera, execução, stall e overhead
+        // 3. Avanço de 1 ciclo discreto e contabilização de espera, execução, stall, aging e overhead
         for (auto& pcb : pcbs) {
             if (pcb.state == ProcessState::READY) {
                 pcb.waitingCycles++;
+                if (config.schedPolicy == SchedulingPolicy::PRIORITY && config.agingInterval > 0) {
+                    pcb.readyAgeCycles++;
+                    if (pcb.readyAgeCycles >= config.agingInterval) {
+                        pcb.readyAgeCycles = 0;
+                        if (pcb.effectivePriority < 100) {
+                            pcb.effectivePriority++;
+                        }
+                    }
+                }
             }
         }
 
@@ -281,6 +325,7 @@ SimulationReport MulticoreKernel::run() {
             CoreUnit& core = cores[c];
 
             if (core.csOverheadRemaining > 0) {
+                recordCycleSegment(c, -1, "CS");
                 core.csOverheadRemaining--;
                 core.metrics.overheadCycles++;
                 core.metrics.busyCycles++;
@@ -289,6 +334,7 @@ SimulationReport MulticoreKernel::run() {
 
             if (core.activePcbIdx != -1 && core.busyRemaining > 0) {
                 PCB& pcb = pcbs[static_cast<std::size_t>(core.activePcbIdx)];
+                recordCycleSegment(c, pcb.pid, (core.pendingUsefulCycles > 0) ? "RUN" : "STALL");
                 core.busyRemaining--;
                 core.metrics.busyCycles++;
 
@@ -327,11 +373,27 @@ SimulationReport MulticoreKernel::run() {
                     }
                 }
             } else {
+                recordCycleSegment(c, -1, "IDLE");
                 core.metrics.idleCycles++;
             }
         }
 
         globalCycle++;
+    }
+
+    if (config.enableTrace) {
+        for (uint32_t c = 0; c < config.numCores; ++c) {
+            if (hasOpenSegment[c]) {
+                timelineSegments.push_back(std::move(openSegments[c]));
+            }
+        }
+        std::sort(timelineSegments.begin(), timelineSegments.end(),
+                  [](const TimelineSegment& a, const TimelineSegment& b) {
+                      if (a.coreId != b.coreId) {
+                          return a.coreId < b.coreId;
+                      }
+                      return a.startCycle < b.startCycle;
+                  });
     }
 
     // 4. Consolidação do Relatório Final
@@ -342,10 +404,14 @@ SimulationReport MulticoreKernel::run() {
     report.totalBusContentionCycles = totalBusContentionCycles;
     report.memoryStats = mmu.getStats();
     report.pcbs = pcbs;
+    report.timeline = std::move(timelineSegments);
 
     double sumWait = 0.0;
     double sumTurnaround = 0.0;
     double sumResponse = 0.0;
+    double sumServiceRate = 0.0;
+    double sumServiceRateSq = 0.0;
+    uint32_t jainCount = 0;
 
     for (const auto& pcb : pcbs) {
         report.totalInstructions += pcb.instructionsExecuted;
@@ -355,9 +421,22 @@ SimulationReport MulticoreKernel::run() {
             sumWait += static_cast<double>(pcb.waitingCycles);
             sumTurnaround += static_cast<double>(pcb.turnaroundTime());
             sumResponse += static_cast<double>(pcb.responseTime());
+            const uint64_t tt = pcb.turnaroundTime();
+            if (tt > 0) {
+                const double rate =
+                    static_cast<double>(pcb.instructionsExecuted) / static_cast<double>(tt);
+                sumServiceRate += rate;
+                sumServiceRateSq += rate * rate;
+                jainCount++;
+            }
         } else {
             report.failedJobs++;
         }
+    }
+
+    if (jainCount > 0 && sumServiceRateSq > 0.0) {
+        report.jainFairnessIndex =
+            (sumServiceRate * sumServiceRate) / (static_cast<double>(jainCount) * sumServiceRateSq);
     }
 
     if (report.completedJobs > 0) {
@@ -398,7 +477,108 @@ SimulationReport MulticoreKernel::run() {
             static_cast<double>(report.totalMakespanCycles);
     }
 
+    if (config.runSelfCheck) {
+        report.selfCheckExecuted = true;
+        report.selfCheckPassed = verifyParityWithBaseline(report, report.selfCheckDetails);
+    }
+
     return report;
+}
+
+bool MulticoreKernel::verifyParityWithBaseline(const SimulationReport& report,
+                                               std::string& detailsOut) const {
+    if (loadedJobs.size() != report.pcbs.size()) {
+        detailsOut = "Contagem divergente entre loadedJobs e PCBs no self-check.";
+        return false;
+    }
+
+    std::size_t checked = 0;
+    for (std::size_t i = 0; i < loadedJobs.size(); ++i) {
+        const PCB& pcb = report.pcbs[i];
+        if (pcb.state != ProcessState::TERMINATED) {
+            detailsOut = "PID " + std::to_string(pcb.pid) +
+                         " nao concluiu normalmente (estado=" + processStateToString(pcb.state) + ").";
+            return false;
+        }
+
+        std::fill(RAM, RAM + TAM_RAM, 0);
+        clockGlobal = 0;
+        acessosMemoria = 0;
+        acessosDisco = 0;
+        instExecutadas = 0;
+        ClockCore::reset();
+
+        if (!RAMLoader::carregarNaRAM(loadedJobs[i], RAM, TAM_RAM)) {
+            detailsOut = "Falha ao carregar PID " + std::to_string(pcb.pid) + " na RAM legada.";
+            return false;
+        }
+
+        CPU refCpu;
+        refCpu.reset();
+        refCpu.setPC(OS_RESERVED_MEM);
+
+        uint64_t refInstr = 0;
+        try {
+            while (!refCpu.isHalted()) {
+                if (refInstr >= config.maxInstructionsPerJob) {
+                    detailsOut = "Timeout na execucao legada do PID " + std::to_string(pcb.pid) + ".";
+                    return false;
+                }
+                refCpu.step();
+                refInstr++;
+            }
+        } catch (const std::exception& e) {
+            detailsOut = "Excecao na execucao legada do PID " + std::to_string(pcb.pid) + ": " + e.what();
+            return false;
+        }
+
+        if (refInstr != pcb.instructionsExecuted) {
+            detailsOut = "Divergencia de instrucoes no PID " + std::to_string(pcb.pid) +
+                         ": legado=" + std::to_string(refInstr) +
+                         ", multicore=" + std::to_string(pcb.instructionsExecuted);
+            return false;
+        }
+
+        const RegisterBank& refBank = refCpu.getRegisterBank();
+        const std::vector<uint16_t> refRegs = refBank.getRegistersSnapshot();
+        for (std::size_t r = 0; r < 8; ++r) {
+            if (refRegs[r] != pcb.context.R[r]) {
+                detailsOut = "Divergencia em R" + std::to_string(r) + " no PID " +
+                             std::to_string(pcb.pid) + ": legado=" + std::to_string(refRegs[r]) +
+                             ", multicore=" + std::to_string(pcb.context.R[r]);
+                return false;
+            }
+        }
+
+        const uint16_t expectedPc = static_cast<uint16_t>(pcb.context.PC + OS_RESERVED_MEM);
+        if (refBank.getPC() != expectedPc) {
+            detailsOut = "Divergencia de PC no PID " + std::to_string(pcb.pid) +
+                         ": legado=" + std::to_string(refBank.getPC()) +
+                         ", multicore(+512)=" + std::to_string(expectedPc);
+            return false;
+        }
+
+        const uint32_t limitWords = mmu.getLogicalLimitWords(pcb.pid);
+        for (uint32_t addr = 0; addr < limitWords; ++addr) {
+            const uint32_t physLegacy = static_cast<uint32_t>(OS_RESERVED_MEM) + addr;
+            if (physLegacy >= TAM_RAM) {
+                detailsOut = "Limite logico excede RAM legada no PID " + std::to_string(pcb.pid);
+                return false;
+            }
+            const uint16_t mmuWord = mmu.inspectWord(pcb.pid, static_cast<uint16_t>(addr));
+            if (RAM[physLegacy] != mmuWord) {
+                detailsOut = "Divergencia na RAM logica[" + std::to_string(addr) + "] do PID " +
+                             std::to_string(pcb.pid) + ": legado=" + std::to_string(RAM[physLegacy]) +
+                             ", multicore=" + std::to_string(mmuWord);
+                return false;
+            }
+        }
+        checked++;
+    }
+
+    detailsOut = "OK (" + std::to_string(checked) +
+                 " processos com paridade exata de R0..R7, PC e RAM logica)";
+    return true;
 }
 
 void MulticoreKernel::printSummary(const SimulationReport& r) {
@@ -408,7 +588,8 @@ void MulticoreKernel::printSummary(const SimulationReport& r) {
               << " | Politica: " << Scheduler::policyToString(r.config.schedPolicy)
               << " | Modo: " << Scheduler::modeToString(r.config.preemptionMode)
               << " | Quantum: " << r.config.quantum
-              << " | CS Cost: " << r.config.contextSwitchCost << "\n";
+              << " | CS Cost: " << r.config.contextSwitchCost
+              << " | Aging: " << r.config.agingInterval << "\n";
     std::cout << "Memoria: " << TanenbaumMemoryManager::policyToString(r.config.memoryConfig.policy)
               << " | Molduras Usuario: " << r.config.memoryConfig.userFrames
               << " | Offset Bits: " << static_cast<int>(r.config.memoryConfig.offsetBits)
@@ -434,6 +615,14 @@ void MulticoreKernel::printSummary(const SimulationReport& r) {
               << "% | Evictions: " << r.memoryStats.evictions
               << " | Write-Backs: " << r.memoryStats.dirtyWriteBacks << ")\n";
     std::cout << "Contencao de Barramento      : " << r.totalBusContentionCycles << " ciclos\n";
+    std::cout << std::setprecision(4)
+              << "Indice de Justica (Jain)     : " << r.jainFairnessIndex << "\n";
+    if (r.selfCheckExecuted) {
+        std::cout << "Self-Check Paridade Legada   : "
+                  << (r.selfCheckPassed ? "PASS" : "FAIL")
+                  << " (" << r.selfCheckDetails << ")\n";
+    }
+    std::cout << std::setprecision(2);
     std::cout << "--------------------------------------------------------------------\n";
     for (const auto& cm : r.coreMetrics) {
         std::cout << "  Core " << cm.coreId
@@ -466,6 +655,7 @@ void MulticoreKernel::exportLogs(const SimulationReport& r, const std::string& l
                << " (" << Scheduler::modeToString(r.config.preemptionMode) << ")\n";
         logOut << "Quantum         : " << r.config.quantum << " ciclos\n";
         logOut << "Troca Contexto  : " << r.config.contextSwitchCost << " ciclos\n";
+        logOut << "Aging Interval  : " << r.config.agingInterval << " ciclos READY\n";
         logOut << "Memoria         : " << TanenbaumMemoryManager::policyToString(r.config.memoryConfig.policy)
                << " | Molduras Usuario=" << r.config.memoryConfig.userFrames
                << " | Molduras SO=" << r.config.memoryConfig.osReservedFrames
@@ -486,11 +676,17 @@ void MulticoreKernel::exportLogs(const SimulationReport& r, const std::string& l
         logOut << "Eficiencia Media (%)     : " << r.avgCoreEfficiencyPct << "\n";
         logOut << "Throughput (jobs/1k cyc) : " << r.throughputJobsPer1kCycles << "\n";
         logOut << "Throughput (IPC)         : " << r.throughputIPC << "\n";
+        logOut << "Jain Fairness Index      : " << r.jainFairnessIndex << "\n";
         logOut << "Mem Accesses             : " << r.memoryStats.totalAccesses << "\n";
         logOut << "Mem Hits / Faults        : " << r.memoryStats.hits << " / " << r.memoryStats.faults << "\n";
         logOut << "Mem Hit Rate (%)         : " << r.memoryStats.hitRate() << "\n";
         logOut << "Mem Evictions / WriteBks : " << r.memoryStats.evictions << " / " << r.memoryStats.dirtyWriteBacks << "\n";
-        logOut << "Bus Contention (ciclos)  : " << r.totalBusContentionCycles << "\n\n";
+        logOut << "Bus Contention (ciclos)  : " << r.totalBusContentionCycles << "\n";
+        if (r.selfCheckExecuted) {
+            logOut << "Self-Check Paridade      : " << (r.selfCheckPassed ? "PASS" : "FAIL")
+                   << " (" << r.selfCheckDetails << ")\n";
+        }
+        logOut << "\n";
 
         logOut << "-- METRICAS POR NUCLEO --\n";
         for (const auto& cm : r.coreMetrics) {
@@ -585,7 +781,7 @@ void MulticoreKernel::exportLogs(const SimulationReport& r, const std::string& l
                    "avg_cpu_utilization_pct,avg_core_efficiency_pct,"
                    "throughput_jobs_per_1k_cycles,throughput_ipc,"
                    "mem_accesses,mem_hits,mem_faults,mem_hit_rate_pct,mem_fault_rate_pct,"
-                   "mem_evictions,dirty_writebacks\n";
+                   "mem_evictions,dirty_writebacks,aging_interval,jain_fairness_index\n";
         }
         out << std::fixed << std::setprecision(6);
         out << csvEscape(r.config.experimentLabel) << ","
@@ -618,7 +814,9 @@ void MulticoreKernel::exportLogs(const SimulationReport& r, const std::string& l
             << r.memoryStats.hitRate() << ","
             << r.memoryStats.faultRate() << ","
             << r.memoryStats.evictions << ","
-            << r.memoryStats.dirtyWriteBacks << "\n";
+            << r.memoryStats.dirtyWriteBacks << ","
+            << r.config.agingInterval << ","
+            << r.jainFairnessIndex << "\n";
     };
 
     // 4. summary.csv local
@@ -643,5 +841,19 @@ void MulticoreKernel::exportLogs(const SimulationReport& r, const std::string& l
         writeSummaryRow(mOut, needHeader);
         mOut.flush();
         ensureStreamGood(mOut, csvPath);
+    }
+
+    // 6. timeline.csv opcional (--trace)
+    if (!r.timeline.empty()) {
+        const fs::path tPath = fs::path(logDir) / "timeline.csv";
+        std::ofstream tOut(tPath);
+        ensureStreamGood(tOut, tPath);
+        tOut << "core_id,pid,state,start_cycle,end_cycle\n";
+        for (const auto& seg : r.timeline) {
+            tOut << seg.coreId << "," << seg.pid << "," << seg.state << ","
+                 << seg.startCycle << "," << seg.endCycle << "\n";
+        }
+        tOut.flush();
+        ensureStreamGood(tOut, tPath);
     }
 }

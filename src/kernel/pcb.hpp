@@ -36,7 +36,9 @@ inline std::string processStateToString(ProcessState state) {
 struct PCB {
     int pid = 0;
     std::string name;
-    int priority = 1;                ///< Maior valor = maior prioridade
+    int priority = 1;                ///< Prioridade base (maior valor = maior prioridade)
+    int effectivePriority = 1;       ///< Prioridade efetiva considerando envelhecimento (aging)
+    uint64_t readyAgeCycles = 0;     ///< Ciclos acumulados em READY desde a última promoção ou despacho
     uint64_t estimatedBurst = 1;     ///< Estimativa inicial (instruções) usada pelo SJN
     uint64_t remainingEstimate = 1;  ///< Trabalho restante estimado (SJN preemptivo / SRTN)
     ProcessState state = ProcessState::NEW;
