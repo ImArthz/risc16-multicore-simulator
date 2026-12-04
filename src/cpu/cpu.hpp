@@ -51,6 +51,15 @@ public:
      */
     void step();
 
+    /** Executa um ciclo completo de instrução via MMU / barramento unificado */
+    StepOutcome stepWithBus(IMemoryBus& bus, int pid, uint64_t currentCycle);
+
+    /** Salva o contexto atual dos registradores (R0..R7, PC, IR) para troca de contexto */
+    CPUContext saveContext() const noexcept;
+
+    /** Restaura o contexto de um processo no núcleo e limpa a flag de HALT da UC */
+    void loadContext(const CPUContext& ctx) noexcept;
+
     /** Exibe o estado atual da CPU (PC, IR e registradores) em qualquer stream */
     void imprimirEstado(std::ostream& out = std::cout) const;
 

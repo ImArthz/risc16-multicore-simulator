@@ -1,7 +1,17 @@
 #include "control_unit.hpp"
 #include "../../memory.hpp"
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+
+namespace {
+std::string formatHexOpcode(uint16_t op) {
+  std::ostringstream oss;
+  oss << "0x" << std::hex << std::uppercase << op;
+  return oss.str();
+}
+} // namespace
 
 // ----------------------------------------------------------------------------
 // Construtor e Controle Básico
@@ -122,8 +132,8 @@ void ControlUnit::execute(const InstrucaoDecodificada &instr,
 
   default:
     throw std::runtime_error(
-        "ControlUnit::execute - Opcode Invalido detectado: 0x" +
-        std::to_string(instr.opcode));
+        "ControlUnit::execute - Opcode Invalido detectado: " +
+        formatHexOpcode(instr.opcode));
   }
 }
 
@@ -139,4 +149,101 @@ void ControlUnit::step(RegisterBank &regBank, ULA &ula) {
   execute(instr, regBank, ula);
 
   instExecutadas++;
+}
+
+// ----------------------------------------------------------------------------
+// Ciclo Completo Desacoplado via IMemoryBus (Arquitetura Multicore + MMU)
+// ----------------------------------------------------------------------------
+StepOutcome ControlUnit::stepWithBus(RegisterBank &regBank, ULA &ula,
+                                     IMemoryBus &bus, int pid,
+                                     uint64_t currentCycle) {
+  StepOutcome outcome;
+  if (haltStatus) {
+    outcome.halted = true;
+    return outcome;
+  }
+
+  auto accumulate = [&](const MemoryAccessResult &res) {
+    outcome.totalCycles += res.latencyCycles;
+    outcome.ramCycles += res.ramCycles;
+    outcome.diskCycles += res.diskCycles;
+    outcome.memAccesses++;
+    if (res.hit)
+      outcome.memHits++;
+    if (res.fault)
+      outcome.memFaults++;
+    if (res.eviction)
+      outcome.memEvictions++;
+    if (res.dirtyWriteBack)
+      outcome.dirtyWriteBacks++;
+  };
+
+  try {
+    // 1. FETCH lógico a partir do PC do processo (relativo a 0x0000)
+    uint16_t pc = regBank.getPC();
+    MemoryAccessResult fetchRes = bus.readWord(pid, pc, true, currentCycle);
+    accumulate(fetchRes);
+
+    uint16_t IR = fetchRes.value;
+    regBank.setIR(IR);
+    regBank.incrementPC();
+
+    // 2. DECODE (preserva a ISA 16-bits, incluindo sobreposição de bits do BEQ)
+    InstrucaoDecodificada instr = decode(IR);
+
+    // 3. EXECUTE sobre o barramento lógico/MMU
+    const uint64_t execCycle = currentCycle + fetchRes.latencyCycles;
+    switch (instr.opcode) {
+    case OP_LOAD: {
+      MemoryAccessResult loadRes =
+          bus.readWord(pid, instr.endereco, false, execCycle);
+      accumulate(loadRes);
+      regBank.write(instr.regDest, loadRes.value);
+      break;
+    }
+
+    case OP_STORE: {
+      MemoryAccessResult storeRes = bus.writeWord(
+          pid, instr.endereco, regBank.read(instr.regDest), execCycle);
+      accumulate(storeRes);
+      break;
+    }
+
+    case OP_ADD:
+    case OP_SUB:
+    case OP_AND:
+    case OP_OR:
+      dispararULA(regBank, ula, instr.opcode, instr.regDest, instr.regF1,
+                  instr.regF2);
+      break;
+
+    case OP_BEQ:
+      ula.execute(SUB, regBank.read(instr.regDest), regBank.read(instr.regF1));
+      if (ula.result == 0) {
+        regBank.setPC(instr.endereco);
+      }
+      break;
+
+    case OP_JUMP:
+      regBank.setPC(instr.enderecoJump);
+      break;
+
+    case OP_HALT:
+      haltStatus = true;
+      break;
+
+    default:
+      throw std::runtime_error(
+          "ControlUnit::stepWithBus - Opcode Invalido detectado: " +
+          formatHexOpcode(instr.opcode));
+    }
+
+    outcome.executed = true;
+    outcome.halted = haltStatus;
+  } catch (const std::exception &e) {
+    outcome.error = true;
+    outcome.errorMessage = e.what();
+  }
+
+  return outcome;
 }

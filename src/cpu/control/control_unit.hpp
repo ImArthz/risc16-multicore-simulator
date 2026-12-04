@@ -2,9 +2,30 @@
 #define CONTROL_UNIT_HPP
 
 #include "../../defines.hpp"
+#include "../../memory/memory_bus.hpp"
 #include "../registers/register_bank.hpp"
 #include "../ula/ula.hpp"
 #include <cstdint>
+#include <string>
+
+/**
+ * Telemetria detalhada de um único ciclo de instrução executado via IMemoryBus (MMU).
+ * Mantém contabilizados os acessos já efetivados na fase de busca mesmo se ocorrer erro na execução.
+ */
+struct StepOutcome {
+  bool executed = false;
+  bool halted = false;
+  bool error = false;
+  std::string errorMessage;
+  uint64_t totalCycles = 0;
+  uint64_t ramCycles = 0;
+  uint64_t diskCycles = 0;
+  uint32_t memAccesses = 0;
+  uint32_t memHits = 0;
+  uint32_t memFaults = 0;
+  uint32_t memEvictions = 0;
+  uint32_t dirtyWriteBacks = 0;
+};
 
 /**
 Layout de bits adotado
@@ -45,7 +66,8 @@ struct InstrucaoDecodificada {
  *
  * Fronteiras respeitadas:
  * - A UC nunca acessa o vetor RAM diretamente; toda transferência passa
- *   pelas funções mediadoras LerMemoria/EscreverMemoria.
+ *   pelas funções mediadoras LerMemoria/EscreverMemoria (modo legado) ou
+ *   pela interface IMemoryBus/MMU Tanenbaum (modo multicore via stepWithBus).
  * - A UC não realiza contas por conta própria; toda aritmética/lógica é
  *   delegada à ULA. A UC apenas decide QUANDO e COM QUAIS operandos a
  *   ULA deve ser acionada, e o que fazer com o resultado.
@@ -101,6 +123,14 @@ public:
    * Não faz nada se a UC já estiver em estado HALT.
    */
   void step(RegisterBank &regBank, ULA &ula);
+
+  /**
+   * @brief Executa um ciclo de instrução completo usando o barramento de memória
+   *        desacoplado (MMU Tanenbaum multicore). Endereços são lógicos por processo
+   *        a partir de 0x0000 (sem deslocamento fixo OS_RESERVED_MEM).
+   */
+  StepOutcome stepWithBus(RegisterBank &regBank, ULA &ula, IMemoryBus &bus,
+                          int pid, uint64_t currentCycle);
 };
 
 #endif // CONTROL_UNIT_HPP

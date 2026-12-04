@@ -10,10 +10,12 @@
  * JobData - Estrutura que armazena os dados brutos de um Job lido do arquivo .txt
  */
 struct JobData {
-    int id;
+    int id = 0;
     std::string nomeArquivo;
     std::vector<uint16_t> instrucoes;
     std::vector<std::pair<uint16_t, uint16_t>> variaveis; // {endereco_relativo, valor}
+    int priority = 1;           // Prioridade do processo (maior valor = maior prioridade)
+    uint64_t estimatedBurst = 0;// Estimativa de burst (instruções) para SJN (0 = auto)
 };
 
 /**

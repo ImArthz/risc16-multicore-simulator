@@ -1,0 +1,22 @@
+// b10_long_cpu_mid - CPU-bound longo, prioridade media
+// Perfil: CPU-bound | Iteracoes=60 | Prioridade=3 | BurstEst=367
+.priority 3
+.burst 367
+.text
+8002 // 0x00: JUMP 0x002
+F000 // 0x01: HALT
+1010 // 0x02: LOAD R0, [0x10] (Zero = 0)
+1111 // 0x03: LOAD R1, [0x11] (Um = 1)
+1312 // 0x04: LOAD R3, [0x12] (Contador)
+1413 // 0x05: LOAD R4, [0x13] (Acumulador)
+7301 // 0x06: BEQ R3, R0, 0x01 (se R3 == 0, salta p/ HALT)
+2443 // 0x07: ADD R4, R4, R3 (acumula contador)
+6541 // 0x08: OR  R5, R4, R1 (operacao logica)
+4331 // 0x09: SUB R3, R3, R1 (decrementa contador)
+3413 // 0x0A: STORE R4, [0x13] (salva acumulador)
+8006 // 0x0B: JUMP 0x006 (proxima iteracao)
+.data
+10 0000 // Zero
+11 0001 // Um
+12 003C // Contador = 60
+13 0000 // Acumulador

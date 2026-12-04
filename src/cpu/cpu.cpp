@@ -59,6 +59,19 @@ void CPU::step() {
     controlUnit.step(regBank, ula);
 }
 
+StepOutcome CPU::stepWithBus(IMemoryBus& bus, int pid, uint64_t currentCycle) {
+    return controlUnit.stepWithBus(regBank, ula, bus, pid, currentCycle);
+}
+
+CPUContext CPU::saveContext() const noexcept {
+    return regBank.getContext();
+}
+
+void CPU::loadContext(const CPUContext& ctx) noexcept {
+    regBank.setContext(ctx);
+    controlUnit.reset();
+}
+
 // ----------------------------------------------------------------------------
 // Impressão do Estado da CPU
 // ----------------------------------------------------------------------------

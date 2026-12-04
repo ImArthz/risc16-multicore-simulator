@@ -1,0 +1,78 @@
+// b06_heavy_mem_low - Memory-bound pesado (2 hot + 7 cold com escrita)
+// Perfil: Memory-bound | Iteracoes=12 | ColdBlocks=7 | Dirty=True
+.priority 2
+.burst 655
+.text
+8002 // 0x00: JUMP 0x002
+F000 // 0x01: HALT
+10F0 // 0x02: LOAD R0, [0xF0] (Zero = 0)
+11F1 // 0x03: LOAD R1, [0xF1] (Um = 1)
+13F2 // 0x04: LOAD R3, [0xF2] (Contador)
+1450 // 0x05: LOAD R4, [0x50] (Acumulador inicial de HOT bloco 5)
+7301 // 0x06: BEQ R3, R0, 0x01 (fim -> HALT)
+1550 // 0x07: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x08: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x09: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x0A: ADD  R4, R4, R6 (acumula HOT 6)
+1770 // 0x0B: LOAD R7, [0x70] (COLD bloco 7)
+2447 // 0x0C: ADD  R4, R4, R7 (acumula COLD)
+3470 // 0x0D: STORE R4, [0x70] (DIRTY bloco 7)
+1550 // 0x0E: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x0F: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x10: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x11: ADD  R4, R4, R6 (acumula HOT 6)
+1780 // 0x12: LOAD R7, [0x80] (COLD bloco 8)
+2447 // 0x13: ADD  R4, R4, R7 (acumula COLD)
+3480 // 0x14: STORE R4, [0x80] (DIRTY bloco 8)
+1550 // 0x15: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x16: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x17: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x18: ADD  R4, R4, R6 (acumula HOT 6)
+1790 // 0x19: LOAD R7, [0x90] (COLD bloco 9)
+2447 // 0x1A: ADD  R4, R4, R7 (acumula COLD)
+3490 // 0x1B: STORE R4, [0x90] (DIRTY bloco 9)
+1550 // 0x1C: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x1D: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x1E: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x1F: ADD  R4, R4, R6 (acumula HOT 6)
+17A0 // 0x20: LOAD R7, [0xA0] (COLD bloco 10)
+2447 // 0x21: ADD  R4, R4, R7 (acumula COLD)
+34A0 // 0x22: STORE R4, [0xA0] (DIRTY bloco 10)
+1550 // 0x23: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x24: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x25: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x26: ADD  R4, R4, R6 (acumula HOT 6)
+17B0 // 0x27: LOAD R7, [0xB0] (COLD bloco 11)
+2447 // 0x28: ADD  R4, R4, R7 (acumula COLD)
+34B0 // 0x29: STORE R4, [0xB0] (DIRTY bloco 11)
+1550 // 0x2A: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x2B: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x2C: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x2D: ADD  R4, R4, R6 (acumula HOT 6)
+17C0 // 0x2E: LOAD R7, [0xC0] (COLD bloco 12)
+2447 // 0x2F: ADD  R4, R4, R7 (acumula COLD)
+34C0 // 0x30: STORE R4, [0xC0] (DIRTY bloco 12)
+1550 // 0x31: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x32: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x33: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x34: ADD  R4, R4, R6 (acumula HOT 6)
+17D0 // 0x35: LOAD R7, [0xD0] (COLD bloco 13)
+2447 // 0x36: ADD  R4, R4, R7 (acumula COLD)
+34D0 // 0x37: STORE R4, [0xD0] (DIRTY bloco 13)
+3450 // 0x38: STORE R4, [0x50] (atualiza HOT bloco 5)
+3460 // 0x39: STORE R4, [0x60] (atualiza HOT bloco 6)
+4331 // 0x3A: SUB   R3, R3, R1 (decrementa contador)
+8006 // 0x3B: JUMP  0x006 (volta ao laco)
+.data
+50 0003 // Hot block 5
+60 0005 // Hot block 6
+70 0001 // Cold block 7
+80 0002 // Cold block 8
+90 0003 // Cold block 9
+A0 0004 // Cold block 10
+B0 0005 // Cold block 11
+C0 0006 // Cold block 12
+D0 0007 // Cold block 13
+F0 0000 // Zero
+F1 0001 // Um
+F2 000C // Contador = 12

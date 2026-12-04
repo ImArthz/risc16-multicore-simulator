@@ -1,5 +1,6 @@
 *.exe
 *.o
+*.d
 *.out
 /simulador
 .vscode/
@@ -7,3 +8,9 @@
 build/
 output.dat
 log/
+logs/
+.venv/
+__pycache__/
+*.pyc
+experiments/logs/
+experiments/figures/

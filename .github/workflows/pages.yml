@@ -1,0 +1,60 @@
+name: Build, Test & Deploy GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build simulator and run all 8 C++17 test suites
+        run: |
+          make clean && make all test
+
+      - name: Compile IEEE LaTeX paper to PDF
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: article
+          args: -pdf -bibtex -interaction=nonstopmode
+
+      - name: Assemble GitHub Pages artifact
+        run: |
+          mkdir -p _site/figures
+          cp site/index.html _site/index.html
+          cp article/figures/*.png _site/figures/
+          cp article/main.pdf _site/artigo-ieee-risc16-multicore.pdf
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,57 @@
+// b09_mem_locality_crit - Memory-bound critico com alta localidade temporal
+// Perfil: Memory-bound | Iteracoes=8 | ColdBlocks=5 | Dirty=False
+.priority 8
+.burst 287
+.text
+8002 // 0x00: JUMP 0x002
+F000 // 0x01: HALT
+10F0 // 0x02: LOAD R0, [0xF0] (Zero = 0)
+11F1 // 0x03: LOAD R1, [0xF1] (Um = 1)
+13F2 // 0x04: LOAD R3, [0xF2] (Contador)
+1450 // 0x05: LOAD R4, [0x50] (Acumulador inicial de HOT bloco 5)
+7301 // 0x06: BEQ R3, R0, 0x01 (fim -> HALT)
+1550 // 0x07: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x08: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x09: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x0A: ADD  R4, R4, R6 (acumula HOT 6)
+1770 // 0x0B: LOAD R7, [0x70] (COLD bloco 7)
+2447 // 0x0C: ADD  R4, R4, R7 (acumula COLD)
+1550 // 0x0D: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x0E: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x0F: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x10: ADD  R4, R4, R6 (acumula HOT 6)
+1780 // 0x11: LOAD R7, [0x80] (COLD bloco 8)
+2447 // 0x12: ADD  R4, R4, R7 (acumula COLD)
+1550 // 0x13: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x14: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x15: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x16: ADD  R4, R4, R6 (acumula HOT 6)
+1790 // 0x17: LOAD R7, [0x90] (COLD bloco 9)
+2447 // 0x18: ADD  R4, R4, R7 (acumula COLD)
+1550 // 0x19: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x1A: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x1B: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x1C: ADD  R4, R4, R6 (acumula HOT 6)
+17A0 // 0x1D: LOAD R7, [0xA0] (COLD bloco 10)
+2447 // 0x1E: ADD  R4, R4, R7 (acumula COLD)
+1550 // 0x1F: LOAD R5, [0x50] (HOT bloco 5)
+1660 // 0x20: LOAD R6, [0x60] (HOT bloco 6)
+2445 // 0x21: ADD  R4, R4, R5 (acumula HOT 5)
+2446 // 0x22: ADD  R4, R4, R6 (acumula HOT 6)
+17B0 // 0x23: LOAD R7, [0xB0] (COLD bloco 11)
+2447 // 0x24: ADD  R4, R4, R7 (acumula COLD)
+3450 // 0x25: STORE R4, [0x50] (atualiza HOT bloco 5)
+3460 // 0x26: STORE R4, [0x60] (atualiza HOT bloco 6)
+4331 // 0x27: SUB   R3, R3, R1 (decrementa contador)
+8006 // 0x28: JUMP  0x006 (volta ao laco)
+.data
+50 0003 // Hot block 5
+60 0005 // Hot block 6
+70 0001 // Cold block 7
+80 0002 // Cold block 8
+90 0003 // Cold block 9
+A0 0004 // Cold block 10
+B0 0005 // Cold block 11
+F0 0000 // Zero
+F1 0001 // Um
+F2 0008 // Contador = 8
