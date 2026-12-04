@@ -17,6 +17,7 @@
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
 
@@ -339,7 +340,7 @@ A Tabela~\ref{tab:params} resume a matriz de 108 simula\c{c}\~oes executadas. A 
 \label{tab:params}
 \centering
 \footnotesize
-\begin{tabular}{@{}l p{4.5cm}@{}}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{4.6cm}@{}}
 \toprule
 \textbf{Par\^ametro} & \textbf{Valores Avaliados} \\
 \midrule
@@ -503,8 +504,6 @@ Quatro aspectos delimitam a interpreta\c{c}\~ao dos resultados obtidos. Em prime
 Neste trabalho, o simulador RISC 16-bits \textit{single-core} foi estendido para uma arquitetura \textit{multicore} determin\'istica com gerenciamento de mem\'oria no modelo de Tanenbaum e quatro pol\'iticas de escalonamento nos modos n\~ao preemptivo e preemptivo. Os 108 experimentos realizados, calibrados ao \texttt{-{}-baseline} legado e auditados bit-a-bit via \texttt{-{}-self-check}, comprovaram \textit{speedup} de at\'e $4{,}27\times$ sobre a refer\^encia sequencial ($2{,}67\times$ sobre o legado sem pagina\c{c}\~ao) com 8 n\'ucleos, eleva\c{c}\~ao da vaz\~ao de $0{,}39$ ($0{,}63$ no legado) para $1{,}68$ IPC, redu\c{c}\~ao de $89{,}9\%$ no tempo m\'edio de espera com SJN em 4 n\'ucleos, queda de $3{,}45\times$ na lat\^encia inicial de baixa prioridade via \textit{aging} e redu\c{c}\~ao de at\'e $48{,}3\%$ nas faltas de bloco e $37{,}0\%$ no \textit{makespan} com LRU em vez de FIFO sob restri\c{c}\~ao de RAM.
 
 Como trabalhos futuros, pretende-se incorporar caches privadas por n\'ucleo com coer\^encia MESI, desacoplar faltas de disco em estado \texttt{BLOCKED} com fila de E/S ass\'incrona para sobrepor computa\c{c}\~ao e transfer\^encias, adicionar a pol\'itica \textit{Clock}/\textit{WSClock} e investigar m\'ultiplas filas de prontos com afinidade de n\'ucleo e balanceamento de carga.
-
-\clearpage
 
 % ==============================================================================
 \bibliographystyle{IEEEtran}
