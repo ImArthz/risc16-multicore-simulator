@@ -6,6 +6,7 @@
 \usepackage[brazil]{babel}
 \addto\captionsbrazil{%
   \renewcommand{\figurename}{Fig.}%
+  \providecommand{\IEEEkeywordsname}{Index Terms}%
   \renewcommand{\IEEEkeywordsname}{Palavras-chave}%
 }
 
@@ -170,7 +171,8 @@ Na modelagem adotada, a moldura f\'isica \texttt{0} \'e reservada ao sistema ope
   \node[dec, below=of slice] (pres) {Bloco $b$ presente\\($P = 1$)?};
   \node[memblk, below left=5mm and 2mm of pres] (hit) {HIT (RAM: $+1$ ciclo)\\Atualiza \texttt{lastUsedCycle}};
   \node[memblk, below right=5mm and 2mm of pres] (fault) {FAULT ($+50$ disco)\\Moldura livre ou v\'itima\\FIFO / LRU (+WB se $M=1$)};
-  \node[blk, below=6mm of fault.south -| pres] (phys) {End. F\'isico $(m \ll k) \mid d$\\L\^e/Escreve palavra (se escrita, $M=1$)};
+  \coordinate (midbot) at (fault.south -| pres);
+  \node[blk, below=6mm of midbot] (phys) {End. F\'isico $(m \ll k) \mid d$\\L\^e/Escreve palavra (se escrita, $M=1$)};
 
   \draw[arr] (in) -- (prot);
   \draw[arr] (prot) -- node[above, font=\tiny]{N\~ao} (segf);

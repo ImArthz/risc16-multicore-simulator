@@ -100,11 +100,11 @@ $(BUILD_DIR)/%.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 run: $(TARGET)
-	@echo [RUN] $(TARGET) (modo multicore padrao)...
+	@echo [RUN] $(TARGET) - modo multicore padrao...
 	@$(call RUN_BIN,$(TARGET))
 
 run_baseline: $(TARGET)
-	@echo [RUN] $(TARGET) --baseline (modo single-core legado)...
+	@echo [RUN] $(TARGET) --baseline - modo single-core legado...
 	@$(call RUN_BIN,$(TARGET)) --baseline
 
 $(TEST_ULA_BIN): $(BUILD_DIR)/$(TESTS_DIR)/test_ula.o $(BUILD_DIR)/$(ULA_DIR)/ula.o
@@ -174,7 +174,7 @@ test_cpu_memoria: $(TEST_CPU_MEM_BIN)
 	@$(call RUN_BIN,$(TEST_CPU_MEM_BIN))
 
 test_mmu: $(TEST_MMU_BIN)
-	@echo --- Executando Testes da MMU Tanenbaum (Bit-Slicing, FIFO, LRU, Belady) ---
+	@echo --- Executando Testes da MMU Tanenbaum: Bit-Slicing, FIFO, LRU, Belady ---
 	@$(call RUN_BIN,$(TEST_MMU_BIN))
 
 test_multicore: $(TEST_MULTICORE_BIN)

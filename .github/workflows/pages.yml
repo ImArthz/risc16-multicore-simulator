@@ -30,7 +30,7 @@ jobs:
         with:
           root_file: main.tex
           working_directory: article
-          args: -pdf -bibtex -interaction=nonstopmode
+          args: -pdf -file-line-error -halt-on-error -interaction=nonstopmode
 
       - name: Assemble GitHub Pages artifact
         run: |
